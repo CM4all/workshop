@@ -101,6 +101,7 @@ HAVING MIN(next_run) IS NOT NULL
 SELECT id, account_id, command, translate_param, notification, {}
 FROM cronjobs
 WHERE enabled AND next_run<=now()
+ AND next_run IS NOT NULL AND next_run != 'infinity'
  AND node_name IS NULL
  AND {}
 ORDER BY next_run
