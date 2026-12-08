@@ -1,4 +1,4 @@
-project('CM4all Workshop', 'cpp', version: '7.20',
+project('CM4all Workshop', 'cpp', version: '7.21',
   meson_version: '>= 1.2',
   default_options: [
     'cpp_std=c++23',
