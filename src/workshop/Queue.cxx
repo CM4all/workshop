@@ -8,6 +8,7 @@
 #include "Plan.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 #include "pg/Array.hxx"
+#include "pg/Error.hxx"
 #include "pg/Hex.hxx"
 #include "pg/Reflection.hxx"
 #include "event/Loop.hxx"
@@ -16,6 +17,7 @@
 
 #include <fmt/core.h>
 
+#include <concepts>
 #include <stdexcept>
 
 #include <sys/types.h>
@@ -427,6 +429,25 @@ WorkshopQueue::SetJobEnv(const WorkshopJob &job, const char *more_env)
 		 more_env);
 }
 
+/**
+ * Invoke the function with the given log text; if the database
+ * rejects it, invoke it again without.
+ */
+static void
+WithLogFallback(const ChildLogger &logger, const char *log,
+		std::invocable<const char *> auto f)
+{
+	try {
+		f(log);
+	} catch (const Pg::Error &e) {
+		if (log == nullptr || !e.IsDataException())
+			throw;
+
+		logger(2, "failed to store job log: ", e.what());
+		f(nullptr);
+	}
+}
+
 void
 WorkshopQueue::AgainJob(const WorkshopJob &job,
 			const char *log,
@@ -438,9 +459,11 @@ WorkshopQueue::AgainJob(const WorkshopJob &job,
 
 	try {
 		if (delay > std::chrono::seconds())
-			pg_again_job(db, job.id.c_str(),
-				     node_name.c_str(), job.time_started.c_str(),
-				     log, delay);
+			WithLogFallback(logger, log, [&](const char *_log){
+				pg_again_job(db, job.id.c_str(),
+					     node_name.c_str(), job.time_started.c_str(),
+					     _log, delay);
+			});
 		else
 			pg_rollback_job(db, job.id.c_str(),
 					node_name.c_str(), job.time_started.c_str());
@@ -460,9 +483,11 @@ WorkshopQueue::SetJobDone(const WorkshopJob &job, int status,
 	logger(6, "job ", job.id, " done with status ", status);
 
 	try {
-		pg_set_job_done(db, job.id.c_str(),
-				node_name.c_str(), job.time_started.c_str(),
-				status, log);
+		WithLogFallback(logger, log, [&](const char *_log){
+			pg_set_job_done(db, job.id.c_str(),
+					node_name.c_str(), job.time_started.c_str(),
+					status, _log);
+		});
 		ScheduleCheckNotify();
 	} catch (...) {
 		db.CheckError(std::current_exception());
