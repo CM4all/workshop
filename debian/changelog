@@ -8,6 +8,7 @@ cm4all-workshop (7.20) unstable; urgency=low
   * zeroconf: fix error "Failed to commit Avahi service group: Is empty"
   * zeroconf: reject NaN weights
   * cron: let the pending job query use its index
+  * cron: don't postpone pending claim and scheduler runs on notifications
   * reject overlong, surrogate and out-of-range UTF-8 sequences
   * require GCC 14
 

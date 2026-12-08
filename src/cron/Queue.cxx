@@ -225,16 +225,18 @@ CronQueue::RunScheduler() noexcept
 void
 CronQueue::ScheduleScheduler(bool immediately) noexcept
 {
-	Event::Duration d;
 	if (immediately) {
-		d = d.zero();
-	} else {
-		/* randomize the scheduler to reduce race conditions with
-		   other nodes */
-		d = std::chrono::microseconds(random() % 5000000);
+		scheduler_timer.ScheduleEarlier(Event::Duration::zero());
+		return;
 	}
 
-	scheduler_timer.Schedule(d);
+	if (scheduler_timer.IsPending())
+		/* don't postpone a pending run */
+		return;
+
+	/* randomize the scheduler to reduce race conditions with
+	   other nodes */
+	scheduler_timer.Schedule(std::chrono::microseconds(random() % 5000000));
 }
 
 static std::chrono::seconds
@@ -294,7 +296,8 @@ CronQueue::RunClaim() noexcept
 void
 CronQueue::ScheduleClaim() noexcept
 {
-	claim_timer.Schedule(std::chrono::seconds(1));
+	/* don't postpone a pending run, but shorten a long sleep */
+	claim_timer.ScheduleEarlier(std::chrono::seconds(1));
 }
 
 bool
