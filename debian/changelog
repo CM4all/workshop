@@ -5,6 +5,7 @@ cm4all-workshop (7.20) unstable; urgency=low
   * spawn: disallow socketcall() in syscall filter on i386
   * spawn: apply socket domain whitelist to socketpair()
   * workshop: don't postpone a pending queue run on notifications
+  * workshop: don't use the control channel error after destroying the channel
   * zeroconf: fix error "Failed to commit Avahi service group: Is empty"
   * zeroconf: reject NaN weights
   * cron: let the pending job query use its index

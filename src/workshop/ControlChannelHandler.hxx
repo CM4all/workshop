@@ -25,6 +25,15 @@ public:
 							      const char *param) = 0;
 
 	virtual void OnControlTemporaryError(std::exception_ptr &&error) noexcept = 0;
+
+	/**
+	 * The handler may destroy the control channel; the #error
+	 * parameter remains valid for the whole call even then.
+	 */
 	virtual void OnControlPermanentError(std::exception_ptr &&error) noexcept = 0;
+
+	/**
+	 * The handler may destroy the control channel.
+	 */
 	virtual void OnControlClosed() noexcept = 0;
 };

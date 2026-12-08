@@ -59,7 +59,10 @@ WorkshopControlChannelServer::OnTaskFinished(std::exception_ptr &&error) noexcep
 {
 	if (error) {
 		socket.Close();
-		handler.OnControlPermanentError(std::move(error));
+
+		/* pass a copy because "error" lives in the coroutine
+		   frame which may be destroyed by the handler */
+		handler.OnControlPermanentError(std::exception_ptr{std::move(error)});
 	} else {
 		/* ready to handle more control packets now */
 		socket.Enable();
