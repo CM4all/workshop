@@ -216,8 +216,11 @@ private:
 
 	void OnTimer() noexcept;
 
+	/**
+	 * Schedule a queue run, but never postpone a pending one.
+	 */
 	void ScheduleTimer(Event::Duration d) noexcept {
-		timer_event.Schedule(d);
+		timer_event.ScheduleEarlier(d);
 	}
 
 	void OnProgressNotifyTimer() noexcept;
