@@ -2,6 +2,7 @@ cm4all-workshop (7.20) unstable; urgency=low
 
   * qmqp: fix busy loop after hangup
   * spawn: disallow socketcall() in syscall filter on i386
+  * spawn: apply socket domain whitelist to socketpair()
   * zeroconf: fix error "Failed to commit Avahi service group: Is empty"
   * zeroconf: reject NaN weights
   * cron: let the pending job query use its index
