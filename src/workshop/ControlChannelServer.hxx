@@ -47,6 +47,10 @@ public:
 		   receive its reply anyway */
 		CancelTask();
 
+		/* refuse new datagrams, so a surviving child process
+		   cannot keep this loop running forever */
+		socket.GetSocket().ShutdownRead();
+
 		return socket.ReceiveAll();
 	}
 
