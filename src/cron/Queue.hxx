@@ -20,6 +20,12 @@ class EventLoop;
 class CronQueue final : private Pg::AsyncConnectionHandler {
 	typedef std::function<void(CronJob &&job)> Callback;
 
+	/**
+	 * The maximum number of pending jobs handled by one
+	 * RunClaim() call.
+	 */
+	static constexpr unsigned CLAIM_BATCH = 16;
+
 	const std::string node_name;
 
 	const ChildLogger logger;
@@ -37,6 +43,12 @@ class CronQueue final : private Pg::AsyncConnectionHandler {
 	DeferEvent check_notify_event;
 
 	FineTimerEvent scheduler_timer, claim_timer;
+
+	/**
+	 * Continues RunClaim() after the #EventLoop has handled
+	 * other events.
+	 */
+	DeferEvent claim_next_event;
 
 	std::chrono::steady_clock::time_point next_expire_check =
 		std::chrono::steady_clock::time_point::min();
@@ -167,7 +179,9 @@ private:
 	void ScheduleClaim() noexcept;
 
 	/**
-	 * @return false if no pending job was found
+	 * Handle up to #CLAIM_BATCH pending jobs.
+	 *
+	 * @return true if there may be more pending jobs
 	 */
 	bool CheckPending();
 

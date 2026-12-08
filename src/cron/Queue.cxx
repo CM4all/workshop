@@ -13,6 +13,7 @@
 
 #include <chrono>
 
+#include <assert.h>
 #include <string.h>
 #include <stdlib.h>
 
@@ -30,6 +31,7 @@ CronQueue::CronQueue(const Logger &parent_logger,
 	 check_notify_event(event_loop, BIND_THIS_METHOD(CheckNotify)),
 	 scheduler_timer(event_loop, BIND_THIS_METHOD(RunScheduler)),
 	 claim_timer(event_loop, BIND_THIS_METHOD(RunClaim)),
+	 claim_next_event(event_loop, BIND_THIS_METHOD(RunClaim)),
 	 sticky(_sticky)
 {
 }
@@ -105,8 +107,8 @@ WHERE enabled AND next_run<=now()
  AND node_name IS NULL
  AND {}
 ORDER BY next_run
-LIMIT 1
-)SQL", sticky_id_column, sticky_id_check).c_str(),
+LIMIT {}
+)SQL", sticky_id_column, sticky_id_check, CLAIM_BATCH).c_str(),
 		   0);
 
 	InitCalculateNextRun(db);
@@ -267,26 +269,29 @@ CronQueue::RunClaim() noexcept
 
 	logger(4, "claim");
 
-	while (true) {
-		try {
-			auto delta = FindEarliestPending(db);
-			if (delta == delta.max())
-				return;
+	try {
+		auto delta = FindEarliestPending(db);
+		if (delta == delta.max())
+			return;
 
-			if (delta > delta.zero()) {
-				/* randomize the claim to reduce race conditions with
-				   other nodes */
-				Event::Duration r = std::chrono::microseconds(random() % 30000000);
-				claim_timer.Schedule(Event::Duration(delta) + r);
-				return;
-			}
-
-			if (!CheckPending())
-				break;
-		} catch (...) {
-			db.CheckError(std::current_exception());
+		if (delta > delta.zero()) {
+			/* randomize the claim to reduce race conditions with
+			   other nodes */
+			Event::Duration r = std::chrono::microseconds(random() % 30000000);
+			claim_timer.Schedule(Event::Duration(delta) + r);
 			return;
 		}
+
+		if (CheckPending()) {
+			/* there may be more; continue after the
+			   event loop has handled other events */
+			claim_next_event.ScheduleNext();
+			ScheduleCheckNotify();
+			return;
+		}
+	} catch (...) {
+		db.CheckError(std::current_exception());
+		return;
 	}
 
 	ScheduleClaim();
@@ -364,8 +369,7 @@ CronQueue::CheckPending()
 	};
 
 	const auto result = db.ExecutePrepared("check_pending");
-	if (result.IsEmpty())
-		return false;
+	assert(result.GetRowCount() <= CLAIM_BATCH);
 
 	for (const auto &row : result) {
 		CronJob job{
@@ -383,7 +387,7 @@ CronQueue::CheckPending()
 			return false;
 	}
 
-	return true;
+	return result.GetRowCount() == CLAIM_BATCH;
 }
 
 void
@@ -422,6 +426,7 @@ CronQueue::OnDisconnect() noexcept
 	check_notify_event.Cancel();
 	scheduler_timer.Cancel();
 	claim_timer.Cancel();
+	claim_next_event.Cancel();
 }
 
 void
