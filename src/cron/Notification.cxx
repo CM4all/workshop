@@ -9,6 +9,7 @@
 #include "spawn/ProcessHandle.hxx"
 #include "net/UniqueSocketDescriptor.hxx"
 #include "uri/EmailAddress.hxx"
+#include "util/CharUtil.hxx"
 #include "util/DisposablePointer.hxx"
 #include "EmailService.hxx"
 #include "NsQrelayConnect.hxx"
@@ -16,13 +17,32 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
+
+#include <assert.h>
+
 using std::string_view_literals::operator""sv;
+
+/**
+ * Can this string be used as a mail header value (i.e. does it not
+ * contain control characters such as CR and LF)?
+ */
+[[gnu::pure]]
+static bool
+IsValidHeaderValue(std::string_view s) noexcept
+{
+	return std::none_of(s.begin(), s.end(), [](char ch){
+		return IsNonPrintableASCII(ch) || ch == 0x7f;
+	});
+}
 
 [[nodiscard]] [[gnu::pure]]
 static Email
 MakeNotificationEmail(std::string_view sender,
 		      const CronJob &job, const CronResult &result) noexcept
 {
+	assert(IsValidHeaderValue(job.account_id));
+
 	Email email{sender};
 	email.AddRecipient(job.notification.c_str());
 
@@ -55,6 +75,9 @@ SendNotificationEmail(EmailService &service, bool use_qrelay, std::string_view s
 
 	if (!VerifyEmailAddress(job.notification))
 		throw FmtInvalidArgument("Malformed email address: {:?}", job.notification);
+
+	if (!IsValidHeaderValue(job.account_id))
+		throw FmtInvalidArgument("Malformed account_id: {:?}", job.account_id);
 
 	if (use_qrelay) {
 		auto [socket, process] = NsConnectQrelay(spawn_service, job.id.c_str(),
