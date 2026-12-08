@@ -1,6 +1,7 @@
 cm4all-workshop (7.20) unstable; urgency=low
 
   * qmqp: fix busy loop after hangup
+  * qmqp: fix crash after timeout
   * spawn: disallow socketcall() in syscall filter on i386
   * spawn: apply socket domain whitelist to socketpair()
   * zeroconf: fix error "Failed to commit Avahi service group: Is empty"
