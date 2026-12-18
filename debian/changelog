@@ -1,6 +1,6 @@
 cm4all-workshop (7.21) unstable; urgency=low
 
-  * 
+  * spawn: don't overflow the EXEC_COMPLETE datagram
 
  --   
 
